@@ -14,7 +14,7 @@ event loop) + R2DBC for runtime data access. JDBC is used **only** for Liquibase
 migrations. Casdoor JWT OAuth2 resource server, springdoc-openapi (webflux-ui),
 resilience4j circuit breakers, Spring-Native-ready, Java 25, Spring Boot 4.0.7.
 
-Maven artifact: `forum-bff` version `0.6.0-beta.1` (package `net.hugmesh.forumbff`). The
+Maven artifact: `forum-bff` version `0.2.0-beta.1` (package `net.hugmesh.forumbff`). The
 `-api` suffix appears only in the repo, service and image name, not the artifact ID.
 
 > **Status legend used throughout this README:** ✅ shipped on `main` · 🚧 in-flight
@@ -539,7 +539,7 @@ Regression coverage for the fail-closed multi-issuer security slice (unknown iss
 This service builds on the org's shared Maven artifacts. They replace security and
 tenancy code that each BFF used to carry its own copy of:
 
-1. **Parent POM** — `net.hugmesh:hugmesh-parent:2.10.0-beta.3`, itself a child of
+1. **Parent POM** — `net.hugmesh:hugmesh-parent:2.9.0-beta.1`, itself a child of
    `spring-boot-starter-parent:4.0.7`. The full Spring Boot dependency and plugin
    management tree is inherited transitively, along with the Testcontainers BOM,
    H2/R2DBC-H2 pins and the Liquibase starter. The parent also provides the common
@@ -547,11 +547,11 @@ tenancy code that each BFF used to carry its own copy of:
    validation, R2DBC, Liquibase, JDBC, springdoc, the test stack) and manages the
    versions of `hugmesh-commons`, the AWS SDK BOM, resilience4j, and springdoc. This
    POM itself declares only `hugmesh-commons` (plus its `tests` classifier jar, whose
-   version stays explicit at `2.3.0-beta.1`) and the two resilience4j artifacts
+   version stays explicit at `2.2.0-beta.1`) and the two resilience4j artifacts
    (`resilience4j-spring-boot4`, `resilience4j-reactor`); the resilience4j versions
    come from the parent.
 
-2. **Shared security/tenancy/web** — `net.hugmesh:hugmesh-commons:2.3.0-beta.1`. This
+2. **Shared security/tenancy/web** — `net.hugmesh:hugmesh-commons:2.2.0-beta.1`. This
    service uses these commons classes in place of local copies:
 
    | Local usage | Commons class |
@@ -773,10 +773,10 @@ only for `main` and `v*` tags; otherwise, or when that variable is unset, it run
 `ubuntu-latest`. Before building, it checks that `PACKAGES_READ_TOKEN` can read
 `hugmesh-build-config`, `hugmesh-parent` and `hugmesh-commons` on GitHub Packages.
 
-**Versions.** The package is in beta: `pom.xml` is `0.6.0-beta.1`. Each new published
+**Versions.** The package is in beta: `pom.xml` is `0.2.0-beta.1`. Each new published
 beta of the same base raises the `-beta.N` number. To publish one, merge the version
 change, then push an annotated tag `v<version>` on that `main` commit. The pinned
-`hugmesh-parent 2.10.0-beta.3` and `hugmesh-commons 2.3.0-beta.1` must be published
+`hugmesh-parent 2.9.0-beta.1` and `hugmesh-commons 2.2.0-beta.1` must be published
 first.
 
 ## Roadmap
