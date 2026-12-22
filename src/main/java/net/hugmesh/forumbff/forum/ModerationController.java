@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -35,7 +36,7 @@ import java.util.Map;
  * {@code /bff/forum/admin/**} (ADMIN), structurally separated.
  */
 @Tag(name = "ForumModeration", description = "MOD+FORUM (or ADMIN) moderation: hide/delete any post, "
-        + "lock threads, view the moderation queue. AND-of-MOD+FORUM (not hasAnyRole).")
+        + "lock threads, view the moderation queue, approve or reject queued posts. AND-of-MOD+FORUM (not hasAnyRole).")
 @RestController
 @RequestMapping("/bff/forum/moderation")
 @Validated
@@ -85,5 +86,53 @@ public class ModerationController {
         return phpbb.moderateTopic(id, action)
                 .then(Mono.fromSupplier(() ->
                         Map.<String, Object>of("moderated", id, "action", action.action())));
+    }
+
+    // ── The queue itself: list, approve, reject (forum-ui#23) ──────────────
+
+    @Operation(operationId = "listForumModerationQueueItems",
+            summary = "List the queued posts awaiting approve/reject (MOD+FORUM or ADMIN; empty when seam dark).")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Queued posts returned (empty when phpBB seam is dark)"),
+            @ApiResponse(responseCode = "401", description = "Unauthenticated", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Caller is not ROLE_ADMIN and does not hold both ROLE_MOD and ROLE_FORUM", content = @Content),
+            @ApiResponse(responseCode = "500", description = "Unexpected server error", content = @Content)
+    })
+    @PreAuthorize(MOD_AND_FORUM_OR_ADMIN)
+    @GetMapping("/queue/items")
+    public Mono<Map<String, Object>> queueItems(Authentication auth) {
+        return forum.moderatorQueue(auth).collectList().map(q -> Map.<String, Object>of("queue", q));
+    }
+
+    @Operation(operationId = "approveForumModerationQueuedPost",
+            summary = "Approve a queued post (MOD+FORUM or ADMIN; audited).")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Post approved"),
+            @ApiResponse(responseCode = "401", description = "Unauthenticated", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Caller is not ROLE_ADMIN and does not hold both ROLE_MOD and ROLE_FORUM", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Queued post not found", content = @Content),
+            @ApiResponse(responseCode = "500", description = "Unexpected server error", content = @Content)
+    })
+    @PreAuthorize(MOD_AND_FORUM_OR_ADMIN)
+    @PostMapping("/queue/{id}/approve")
+    public Mono<ResponseEntity<Map<String, Object>>> approveQueued(@PathVariable String id, Authentication auth) {
+        return forum.moderatorApprove(auth, id)
+                .thenReturn(ResponseEntity.ok(Map.<String, Object>of("moderated", id, "action", "approve")));
+    }
+
+    @Operation(operationId = "rejectForumModerationQueuedPost",
+            summary = "Reject a queued post (MOD+FORUM or ADMIN; audited).")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Post rejected"),
+            @ApiResponse(responseCode = "401", description = "Unauthenticated", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Caller is not ROLE_ADMIN and does not hold both ROLE_MOD and ROLE_FORUM", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Queued post not found", content = @Content),
+            @ApiResponse(responseCode = "500", description = "Unexpected server error", content = @Content)
+    })
+    @PreAuthorize(MOD_AND_FORUM_OR_ADMIN)
+    @PostMapping("/queue/{id}/reject")
+    public Mono<ResponseEntity<Map<String, Object>>> rejectQueued(@PathVariable String id, Authentication auth) {
+        return forum.moderatorReject(auth, id)
+                .thenReturn(ResponseEntity.ok(Map.<String, Object>of("moderated", id, "action", "reject")));
     }
 }

@@ -9,9 +9,6 @@
     "url" : ""
   } ],
   "tags" : [ {
-    "name" : "ForumModeration",
-    "description" : "MOD+FORUM (or ADMIN) moderation: hide/delete any post, lock threads, view the moderation queue. AND-of-MOD+FORUM (not hasAnyRole)."
-  }, {
     "name" : "ForumSystem",
     "description" : "@system machine seam (admin-bff notifications): send a phpBB private message from the @system account. ROLE_SYSTEM only."
   }, {
@@ -20,6 +17,9 @@
   }, {
     "name" : "Forum",
     "description" : "Authenticated forum surface wrapping headless phpBB: categories, topics, replies, and owner-scoped edit/delete. ROLE_FORUM (or ROLE_ADMIN)."
+  }, {
+    "name" : "ForumModeration",
+    "description" : "MOD+FORUM (or ADMIN) moderation: hide/delete any post, lock threads, view the moderation queue, approve or reject queued posts. AND-of-MOD+FORUM (not hasAnyRole)."
   }, {
     "name" : "ForumVnProfile",
     "description" : "Visual-novel reading-mode profiles: the caller's own sticker/character-image/voicebox presentation (GET/PUT /me, never 404 — defaults are synthesized) and the batched author lookup (1..50 subjects). Authenticated; no forum role required."
@@ -630,6 +630,90 @@
         }
       }
     },
+    "/bff/forum/moderation/queue/{id}/reject" : {
+      "post" : {
+        "tags" : [ "ForumModeration" ],
+        "summary" : "Reject a queued post (MOD+FORUM or ADMIN; audited).",
+        "operationId" : "rejectForumModerationQueuedPost",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Post rejected",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthenticated"
+          },
+          "403" : {
+            "description" : "Caller is not ROLE_ADMIN and does not hold both ROLE_MOD and ROLE_FORUM"
+          },
+          "404" : {
+            "description" : "Queued post not found"
+          },
+          "500" : {
+            "description" : "Unexpected server error"
+          }
+        }
+      }
+    },
+    "/bff/forum/moderation/queue/{id}/approve" : {
+      "post" : {
+        "tags" : [ "ForumModeration" ],
+        "summary" : "Approve a queued post (MOD+FORUM or ADMIN; audited).",
+        "operationId" : "approveForumModerationQueuedPost",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Post approved",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthenticated"
+          },
+          "403" : {
+            "description" : "Caller is not ROLE_ADMIN and does not hold both ROLE_MOD and ROLE_FORUM"
+          },
+          "404" : {
+            "description" : "Queued post not found"
+          },
+          "500" : {
+            "description" : "Unexpected server error"
+          }
+        }
+      }
+    },
     "/bff/forum/admin/users/{subject}/ban" : {
       "post" : {
         "tags" : [ "ForumAdmin" ],
@@ -1143,6 +1227,37 @@
         "responses" : {
           "200" : {
             "description" : "Moderation queue depth and source returned",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthenticated"
+          },
+          "403" : {
+            "description" : "Caller is not ROLE_ADMIN and does not hold both ROLE_MOD and ROLE_FORUM"
+          },
+          "500" : {
+            "description" : "Unexpected server error"
+          }
+        }
+      }
+    },
+    "/bff/forum/moderation/queue/items" : {
+      "get" : {
+        "tags" : [ "ForumModeration" ],
+        "summary" : "List the queued posts awaiting approve/reject (MOD+FORUM or ADMIN; empty when seam dark).",
+        "operationId" : "listForumModerationQueueItems",
+        "responses" : {
+          "200" : {
+            "description" : "Queued posts returned (empty when phpBB seam is dark)",
             "content" : {
               "application/json" : {
                 "schema" : {
