@@ -9,9 +9,6 @@
     "url" : ""
   } ],
   "tags" : [ {
-    "name" : "ForumModeration",
-    "description" : "MOD+FORUM (or ADMIN) moderation: hide/delete any post, lock threads, view the moderation queue, approve or reject queued posts. AND-of-MOD+FORUM (not hasAnyRole)."
-  }, {
     "name" : "ForumSystem",
     "description" : "@system machine seam (admin-bff notifications): send a phpBB private message from the @system account. ROLE_SYSTEM only."
   }, {
@@ -20,6 +17,9 @@
   }, {
     "name" : "Forum",
     "description" : "Authenticated forum surface wrapping headless phpBB: categories, topics, replies, and owner-scoped edit/delete. ROLE_FORUM (or ROLE_ADMIN)."
+  }, {
+    "name" : "ForumModeration",
+    "description" : "MOD+FORUM (or ADMIN) moderation: hide/delete any post, lock threads, view the moderation queue, approve or reject queued posts. AND-of-MOD+FORUM (not hasAnyRole)."
   }, {
     "name" : "ForumVnProfile",
     "description" : "Visual-novel reading-mode profiles: the caller's own sticker/character-image/voicebox presentation (GET/PUT /me, never 404 — defaults are synthesized) and the batched author lookup (1..50 subjects). Authenticated; no forum role required."
