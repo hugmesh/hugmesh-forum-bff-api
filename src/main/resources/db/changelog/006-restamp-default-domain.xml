@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <!--
+      006 - THE MULTI-BRAND CUT-OVER RE-STAMP (hugmesh-generator#344, ask 2)
+
+      Ported from hugmesh-wiki-bff-api's 007-restamp-default-domain.xml (issue #19 there),
+      which carries the full reasoning. This header states what differs and what an
+      operator needs; read wiki-bff's header for the measured detail behind each rule.
+
+      WHY. Every domain-scoped table here stamps `domain` from DomainRegistry, and with
+      APP_TENANCY_ISSUERS unset every principal resolves the literal 'default', so every
+      existing row carries 'default'. Setting APP_TENANCY_ISSUERS=https://id.<host>=<brand>
+      makes every principal resolve '<brand>', and every `WHERE domain = ?` read stops
+      matching those rows. A single pair leaves DomainRegistry.isMultiIssuer() false, so
+      nothing fails: the rows just vanish. This changeset moves them to the
+      brand in the same boot that names it.
+
+      WHAT IT TOUCHES (exhaustive). Only the `domain` column, only where it is the literal
+      'default', in these tables, in ONE transaction (all move or none do):
+
+        forum_user_role              (003) phpBB user and group mapping
+        forum_action                 (003) moderation trail
+        forum_vn_profile             (005) VN profiles
+
+      No DDL, no other column, no other row. Rows already at a brand are left alone.
+      DefaultDomainRestampChangesetTest also asserts that this list names every table
+      whose `domain` column defaults to 'default', so a table cannot be forgotten.
+
+      ARMING (derived at boot, nothing typed). RestampTargetEnvironmentPostProcessor
+      publishes the Liquibase parameter `forum.restamp.target.domain` before Liquibase runs, and only when
+      app.tenancy.issuers names exactly ONE pair whose issuer is the one this resource
+      server trusts (spring.security.oauth2.resourceserver.jwt.issuer-uri), and the
+      database holds no rows in any third domain (RestampDataGuard). Unset, two or more
+      pairs, a pair on another issuer, or rows already in another brand: nothing is
+      published, the precondition below fails, onFail="CONTINUE" leaves the changeset
+      PENDING (not MARK_RAN), and no row is touched. Setting the parameter yourself
+      (SPRING_LIQUIBASE_PARAMETERS_FORUM_RESTAMP_TARGET_DOMAIN) always wins; it must match
+      ^[a-z0-9-]{1,64}$ and must not be 'default'.
+
+      AFTER THE ARMED BOOT, PIN IT. The brand is substituted into the SQL before Liquibase
+      checksums it, so a later boot that derives another brand, or none (issuers emptied,
+      a second brand added), fails Liquibase validation and the pod does not start. Set
+      SPRING_LIQUIBASE_PARAMETERS_FORUM_RESTAMP_TARGET_DOMAIN=<brand> permanently once the cut-over boot
+      succeeds. The cut-over boot log names the brand it used.
+
+      PRE-FLIGHT on any cluster that may not be single-issuer today:
+        SELECT domain, count(*) FROM forum_user_role GROUP BY domain;
+        SELECT domain, count(*) FROM forum_action GROUP BY domain;
+        SELECT domain, count(*) FROM forum_vn_profile GROUP BY domain;
+
+      Only 'default' (and possibly the brand being named) is the safe state.
+
+      COLLISIONS. If a unique key covers `domain` and a row at '<brand>' shares it with a
+      'default' row being moved, the UPDATE fails, the whole transaction rolls back, the
+      changeset stays unrecorded, and the application fails to boot until it is resolved.
+
+      ROLLBACK. `liquibase rollback-count 1` right after the cut-over boot, passing the same
+      parameter (-Dforum.restamp.target.domain=<brand>); the CLI does not run the post-processor. The inverse
+      is exact only while nothing new has been written at '<brand>'.
+    -->
+
+    <!-- Rollback tag, gated by the same precondition so it is laid down in the armed run
+         itself, immediately before the re-stamp (see wiki-bff 007 for why not runAlways). -->
+    <changeSet id="006-tag-before-default-domain-restamp" author="hugmesh">
+        <preConditions onFail="CONTINUE" onError="CONTINUE"
+                       onFailMessage="forum-bff 006: multi-brand cut-over NOT armed, so the pre-re-stamp rollback tag is not laid down."
+                       onErrorMessage="forum-bff 006: could not evaluate the arming precondition for the rollback tag. Leaving it un-tagged.">
+            <and>
+                <dbms type="postgresql"/>
+                <changeLogPropertyDefined property="forum.restamp.target.domain"/>
+                <not>
+                    <changeLogPropertyDefined property="forum.restamp.target.domain" value="default"/>
+                </not>
+                <sqlCheck expectedResult="1">
+                    SELECT CASE WHEN '${forum.restamp.target.domain}' ~ '^[a-z0-9-]{1,64}$'
+                                THEN 1 ELSE 0 END
+                </sqlCheck>
+            </and>
+        </preConditions>
+        <tagDatabase tag="pre-default-domain-restamp"/>
+    </changeSet>
+
+    <changeSet id="006-restamp-default-domain-to-brand" author="hugmesh">
+        <!-- INERT UNLESS ARMED. onFail=CONTINUE, not MARK_RAN: an un-armed run must leave
+             this PENDING so a later cut-over can still run it. Same precondition as the
+             tag above, character for character. -->
+        <preConditions onFail="CONTINUE" onError="CONTINUE"
+                       onFailMessage="forum-bff 006: multi-brand cut-over re-stamp NOT armed. It stays PENDING until forum.restamp.target.domain names the brand (^[a-z0-9-]{1,64}$, not 'default')."
+                       onErrorMessage="forum-bff 006: could not evaluate the arming precondition. Leaving the re-stamp PENDING and the data untouched.">
+            <and>
+                <dbms type="postgresql"/>
+                <changeLogPropertyDefined property="forum.restamp.target.domain"/>
+                <not>
+                    <changeLogPropertyDefined property="forum.restamp.target.domain" value="default"/>
+                </not>
+                <sqlCheck expectedResult="1">
+                    SELECT CASE WHEN '${forum.restamp.target.domain}' ~ '^[a-z0-9-]{1,64}$'
+                                THEN 1 ELSE 0 END
+                </sqlCheck>
+            </and>
+        </preConditions>
+        <comment>Multi-brand cut-over: re-stamp every domain='default' row in 3 tables to the
+                 brand. One transaction.</comment>
+        <sql>
+            UPDATE forum_user_role SET domain = '${forum.restamp.target.domain}' WHERE domain = 'default';
+            UPDATE forum_action SET domain = '${forum.restamp.target.domain}' WHERE domain = 'default';
+            UPDATE forum_vn_profile SET domain = '${forum.restamp.target.domain}' WHERE domain = 'default';
+        </sql>
+        <rollback>
+            <sql>
+                UPDATE forum_vn_profile SET domain = 'default' WHERE domain = '${forum.restamp.target.domain}';
+                UPDATE forum_action SET domain = 'default' WHERE domain = '${forum.restamp.target.domain}';
+                UPDATE forum_user_role SET domain = 'default' WHERE domain = '${forum.restamp.target.domain}';
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

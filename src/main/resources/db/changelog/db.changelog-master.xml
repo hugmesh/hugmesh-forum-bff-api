@@ -33,4 +33,7 @@
     <include file="db/changelog/003-domain-scoping.xml"/>
     <include file="db/changelog/004-db-generated-uuid-pks.xml"/>
     <include file="db/changelog/005-vn-profile.xml"/>
+    <!-- 006: multi-brand cut-over re-stamp (hugmesh-generator#344). Inert until exactly one
+         brand is configured; see its header. -->
+    <include file="db/changelog/006-restamp-default-domain.xml"/>
 </databaseChangeLog>
