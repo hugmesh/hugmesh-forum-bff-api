@@ -130,6 +130,53 @@ class ForumServiceTest {
                 .isInstanceOf(ApiException.class);
     }
 
+    // ── moderator queue (forum-ui#23): gated, read through the moderator route, audited ──
+    @Test
+    void moderatorQueue_readsTheModeratorRoute() {
+        when(phpbb.moderatorQueue()).thenReturn(reactor.core.publisher.Flux.just(
+                new ForumDto.QueueItem("41", 7L, "sub-2", "hi", "pending", java.time.Instant.EPOCH)));
+        StepVerifier.create(service.moderatorQueue(auth("mod", "ROLE_MOD", "ROLE_FORUM")))
+                .assertNext(i -> assertThat(i.id()).isEqualTo("41"))
+                .verifyComplete();
+    }
+
+    @Test
+    void moderatorQueue_refusesModWithoutForum() {
+        assertThatThrownBy(() -> service.moderatorQueue(auth("mod", "ROLE_MOD")))
+                .isInstanceOf(ApiException.class);
+    }
+
+    @Test
+    void moderatorApprove_callsTheModeratorRouteAndAudits() {
+        when(phpbb.moderatorApprove("41")).thenReturn(Mono.empty());
+        when(audit.record(anyString(), eq("admin.forum.moderation.approve"), eq("41"), eq("ok"), any(), anyString()))
+                .thenReturn(Mono.just(new ForumAction("a", "mod", "admin.forum.moderation.approve", "41",
+                        "ok", null, java.time.Instant.now(), "default")));
+        StepVerifier.create(service.moderatorApprove(auth("mod", "ROLE_MOD", "ROLE_FORUM"), "41"))
+                .verifyComplete();
+        verify(phpbb).moderatorApprove("41");
+        verify(audit).record(anyString(), eq("admin.forum.moderation.approve"), eq("41"), eq("ok"), any(), anyString());
+    }
+
+    @Test
+    void moderatorReject_callsTheModeratorRouteAndAudits() {
+        when(phpbb.moderatorReject("41")).thenReturn(Mono.empty());
+        when(audit.record(anyString(), eq("admin.forum.moderation.reject"), eq("41"), eq("ok"), any(), anyString()))
+                .thenReturn(Mono.just(new ForumAction("a", "mod", "admin.forum.moderation.reject", "41",
+                        "ok", null, java.time.Instant.now(), "default")));
+        StepVerifier.create(service.moderatorReject(auth("mod", "ROLE_MOD", "ROLE_FORUM"), "41"))
+                .verifyComplete();
+        verify(phpbb).moderatorReject("41");
+    }
+
+    @Test
+    void moderatorApproveAndReject_refuseAPlainForumUser() {
+        assertThatThrownBy(() -> service.moderatorApprove(auth("u", "ROLE_USER", "ROLE_FORUM"), "41"))
+                .isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> service.moderatorReject(auth("u", "ROLE_USER", "ROLE_FORUM"), "41"))
+                .isInstanceOf(ApiException.class);
+    }
+
     // ── ban congruence always audits ───────────────────────────────────
     @Test
     void ban_stubbed_stillAuditsForumAction() {

@@ -316,6 +316,9 @@ the domain is never a request field. The paired `hugmesh-forum-ui` VN reading mo
 |---|---|
 | `GET /queue` | moderation queue depth |
 | `POST /topics/{id}` | moderate a topic (hide/lock/delete — any post, not just your own) |
+| `GET /queue/items` | list the queued posts awaiting approve/reject |
+| `POST /queue/{id}/approve` | approve a queued post (audited) |
+| `POST /queue/{id}/reject` | reject a queued post (audited) |
 
 `ForumAdminController` — `/bff/forum/admin` (ADMIN end-to-end; this is the surface
 that `hugmesh-admin-bff-api`'s `PhpbbAdminClient` (package `adminbff.forum`) calls):

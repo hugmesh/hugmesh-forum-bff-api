@@ -463,6 +463,54 @@ public class ForumService {
                 .then();
     }
 
+    /**
+     * The moderation queue for a forum moderator (ADMIN, or MOD and FORUM). Same rows as
+     * {@link #moderationQueue}, read through the extension's moderator route so the
+     * relayed JWT does not need ROLE_ADMIN (forum-ui#23).
+     *
+     * @param auth the acting moderator's {@link Authentication}
+     * @return a {@code Flux} of {@link ForumDto.QueueItem}; empty when the seam is dark
+     * @throws ApiException 403 when the caller is not a moderator
+     */
+    public Flux<ForumDto.QueueItem> moderatorQueue(Authentication auth) {
+        assertModerator(auth);
+        return phpbb.moderatorQueue();
+    }
+
+    /**
+     * Approves a queued post for a forum moderator. Audited to {@code forum_action}
+     * exactly like {@link #approveQueued}.
+     *
+     * @param auth the acting moderator's {@link Authentication}
+     * @param id   the queue-item identifier of the post to approve
+     * @return a {@code Mono<Void>} that completes after the extension call and audit row
+     * @throws ApiException 403 when the caller is not a moderator
+     */
+    public Mono<Void> moderatorApprove(Authentication auth, String id) {
+        assertModerator(auth);
+        String domain = scopeOf(auth);
+        return phpbb.moderatorApprove(id)
+                .then(audit.record(actor(auth), ForumActionVerb.MODERATION_APPROVE.token(), id, "ok", null, domain))
+                .then();
+    }
+
+    /**
+     * Rejects a queued post for a forum moderator. Audited to {@code forum_action}
+     * exactly like {@link #rejectQueued}.
+     *
+     * @param auth the acting moderator's {@link Authentication}
+     * @param id   the queue-item identifier of the post to reject
+     * @return a {@code Mono<Void>} that completes after the extension call and audit row
+     * @throws ApiException 403 when the caller is not a moderator
+     */
+    public Mono<Void> moderatorReject(Authentication auth, String id) {
+        assertModerator(auth);
+        String domain = scopeOf(auth);
+        return phpbb.moderatorReject(id)
+                .then(audit.record(actor(auth), ForumActionVerb.MODERATION_REJECT.token(), id, "ok", null, domain))
+                .then();
+    }
+
     // ── Audit read + install-audit (domain-scoped) ─────────────────────
 
     // ── Audit-trail read bounds (anti-DoS) ─────────────────────────────

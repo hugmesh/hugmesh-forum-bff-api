@@ -226,6 +226,29 @@ public class PhpbbApiClient {
                 http.post().uri(BASE + "/admin/moderation/{id}/reject", id).retrieve().bodyToMono(Void.class));
     }
 
+    /** MOD+: the moderation queue through the extension's moderator route (forum-ui#23).
+     *  The caller's JWT is relayed and the extension re-checks ROLE_MOD. Empty when the
+     *  seam is dark. */
+    @CircuitBreaker(name = "phpbb", fallbackMethod = "queueFallback")
+    public Flux<ForumDto.QueueItem> moderatorQueue() {
+        if (!enabled) return Flux.empty();
+        return http.get().uri(BASE + "/moderation/queue").retrieve().bodyToFlux(ForumDto.QueueItem.class);
+    }
+
+    /** MOD+: approve a queued post (id) through the moderator route. No effect when dark. */
+    @CircuitBreaker(name = "phpbb", fallbackMethod = "voidFallback")
+    public Mono<Void> moderatorApprove(String id) {
+        return call("moderator-approve", () ->
+                http.post().uri(BASE + "/moderation/posts/{id}/approve", id).retrieve().bodyToMono(Void.class));
+    }
+
+    /** MOD+: reject a queued post (id) through the moderator route. No effect when dark. */
+    @CircuitBreaker(name = "phpbb", fallbackMethod = "voidFallback")
+    public Mono<Void> moderatorReject(String id) {
+        return call("moderator-reject", () ->
+                http.post().uri(BASE + "/moderation/posts/{id}/reject", id).retrieve().bodyToMono(Void.class));
+    }
+
     // ── @system private messages (ROLE_SYSTEM only at the path rule + controller) ──
 
     /** The extension route admin-bff's ForumSystemPmClient contract ends at. */
