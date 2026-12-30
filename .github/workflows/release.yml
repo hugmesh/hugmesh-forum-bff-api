@@ -160,6 +160,12 @@ jobs:
           done
           exit ${rc}
 
+      # The final stage runs commands, so the arm64 half needs an emulator on this x86 runner.
+      - name: Set up QEMU (arm64)
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
@@ -248,6 +254,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
+          platforms: linux/amd64,linux/arm64
           push: true
           pull: true
           tags: ${{ needs.version.outputs.tags }}
